@@ -3,7 +3,7 @@ _version: 1
 settings:
   providers:
     title: "Providers"
-    subtitle: "The AI services that styles run on. A cloud provider receives the style prompt and your transcript. Nothing else."
+    subtitle: "Cloud providers receive the transcript, the style prompt and matching dictionary terms. Sayso sends no audio for translation."
     use_ai: "Use AI for styles"
     your_providers: "Your providers"
     default_badge: "Default"

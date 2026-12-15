@@ -22,6 +22,9 @@ styles:
     notes:
       name: "笔记"
       description: "用你自己的话整理成简短的要点。每行一个想法。"
+    translate-zh-en:
+      name: "译成英文"
+      description: "把中文或中英混合的句子译成英文，纯英文原样输入。"
     raw:
       name: "原文"
       description: "不使用 AI。只运行你的词典替换。"

@@ -692,24 +692,15 @@ func tildePath(path string) string {
 func computer() string { return i18n.TOS("os.computer", nil) }
 
 func styleName(s *enhance.Style) string {
-	if t, ok := i18n.Translate("styles.builtin." + s.ID + ".name"); ok && isBuiltin(s.ID) {
-		return t
+	if key := s.DisplayNameKey(); key != "" {
+		return i18n.T(key)
 	}
 	return s.Name
 }
 
 func styleDescription(s *enhance.Style) string {
-	if t, ok := i18n.Translate("styles.builtin." + s.ID + ".description"); ok && isBuiltin(s.ID) {
-		return t
+	if key := s.DisplayDescriptionKey(); key != "" {
+		return i18n.T(key)
 	}
 	return s.Description
-}
-
-func isBuiltin(id string) bool {
-	for _, s := range enhance.BuiltinStyles() {
-		if s.ID == id {
-			return true
-		}
-	}
-	return false
 }

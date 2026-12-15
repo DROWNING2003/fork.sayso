@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Notes"
       description: "Le transforme en courtes puces avec vos propres mots. Une idée par ligne."
+    translate-zh-en:
+      name: "En anglais"
+      description: "Traduit le chinois ou un mélange de chinois et d’anglais en anglais. Le texte déjà en anglais reste inchangé."
     raw:
       name: "Brut"
       description: "Sans IA. Seuls les remplacements de votre dictionnaire s’appliquent."

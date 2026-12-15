@@ -22,6 +22,9 @@ styles:
     notes:
       name: "メモ"
       description: "自分の言葉で短い箇条書きにします。1行に1つの内容です。"
+    translate-zh-en:
+      name: "英語に翻訳"
+      description: "中国語や中国語と英語が混じった文を英語に翻訳します。英語だけならそのまま入力します。"
     raw:
       name: "そのまま"
       description: "AI を使いません。辞書の置換だけを実行します。"

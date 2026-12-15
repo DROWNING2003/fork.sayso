@@ -56,7 +56,7 @@ func TestLibraryLoadOverrideReset(t *testing.T) {
 	for _, s := range lib.Styles() {
 		ids = append(ids, s.ID)
 	}
-	if strings.Join(ids, ",") != "clean,polished,rambling,message,email,notes,raw" {
+	if strings.Join(ids, ",") != "clean,polished,rambling,message,email,notes,raw,translate-zh-en" {
 		t.Fatal(ids)
 	}
 	if r, _ := lib.Get("raw"); r.UsesAI() {
@@ -122,7 +122,7 @@ func TestBasePromptChangeAndReset(t *testing.T) {
 	}
 	SaveBasePrompt(dir, "- Keep it short.\n")
 	lib := LoadStyles(dir)
-	if lib.BasePrompt() != "- Keep it short." || len(lib.Entries) != 7 || len(lib.Errors) != 0 {
+	if lib.BasePrompt() != "- Keep it short." || len(lib.Entries) != len(BuiltinStyles()) || len(lib.Errors) != 0 {
 		t.Fatal(lib.BasePrompt())
 	}
 	SaveBasePrompt(dir, "")

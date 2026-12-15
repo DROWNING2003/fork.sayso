@@ -60,6 +60,7 @@ styles:
     shortcut: "Shortcut"
     # Under the Shortcut field when it has a key. %{style} is the name of the style.
     shortcut_hint: "Starts one dictation in %{style}. The next one uses your usual style."
+    translation_shortcut: "Press to start, again to finish, or once more while waiting to cancel. English skips translation. Your default style stays the same."
     # The system did not accept the key, for example because another app holds it.
     shortcut_failed: "Another app already uses %{keys}, so this key does not work. Choose another key."
     provider: "Provider"

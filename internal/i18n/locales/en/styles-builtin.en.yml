@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Notes"
       description: "Turn it into short bullets in your own words. One idea per line."
+    translate-zh-en:
+      name: "To English"
+      description: "Translate Chinese or mixed Chinese and English into English. English passes through unchanged."
     raw:
       name: "Raw"
       description: "No AI. Only your dictionary replacements run."

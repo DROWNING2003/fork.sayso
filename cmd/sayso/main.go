@@ -233,9 +233,15 @@ func runApp(a *ui.App, p paths.Paths, plat *platform.Services, db *store.Store, 
 		Vocabulary: a.ControllerVocabulary, Incognito: a.ControllerIncognito, AppVersion: update.Version, Observer: a,
 		SoundData: func(cue platform.SoundCue) []byte { return theme.SoundWAV(string(cue)) },
 		System:    systemInfo,
-		StyleName: func(s *enhance.Style) string { return s.Name },
-		Styler:    styler,
-		Telemetry: tel,
+		StyleName: func(s *enhance.Style) string {
+			if key := s.DisplayNameKey(); key != "" {
+				return i18n.T(key)
+			}
+			return s.Name
+		},
+		FormatMessage: func(m dictation.Message) string { return i18n.TMap(m.Key, m.Args) },
+		Styler:        styler,
+		Telemetry:     tel,
 	}
 	if plat != nil {
 		deps.Platform = *plat

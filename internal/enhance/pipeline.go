@@ -152,6 +152,9 @@ func isRunaway(text, reply string) bool {
 // RunStyle runs the style on text after replacements. On failure the text
 // after replacements comes back, with the error.
 func (p *TextPipeline) RunStyle(replaced string, reps []store.AppliedReplacement) PipelineOutput {
+	if p.Style.SkipTranslation(replaced) {
+		return notUsed(replaced, reps, nil)
+	}
 	if p.Cleaner != nil {
 		return p.runCleanup(*p.Cleaner, replaced, reps)
 	}
@@ -161,6 +164,12 @@ func (p *TextPipeline) RunStyle(replaced string, reps []store.AppliedReplacement
 		return notUsed(replaced, reps, nil)
 	}
 	spoken := Spelled(replaced)
+	if p.Style.ID == TranslateEnglishID {
+		// Apple Speech appends a Chinese full stop even to some English
+		// questions. Let the translator infer the ending from the sentence.
+		// Keep the original punctuation for history and error recovery.
+		spoken = strings.TrimSuffix(spoken, "。")
+	}
 	timeout := p.stepTimeout(spoken)
 	req := Request{SystemPrompt: SystemPrompt(p.Style, p.BasePrompt, p.Vocabulary, spoken), Transcript: spoken, Temperature: p.Style.Temperature, Timeout: timeout}
 	if p.Style.Model != nil {

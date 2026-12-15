@@ -560,6 +560,9 @@ func (a *App) styleRoute(st *enhance.Style) route {
 	if !ok {
 		return route{kind: routeNeedsProvider}
 	}
+	if st.ID == enhance.TranslateEnglishID && !st.CanTranslateWith(prov) && !st.NeedsModel(prov) {
+		return route{kind: routeNeedsProvider}
+	}
 	// A cleanup model has no prompt and no model to choose; it cleans up
 	// on this computer, also a style that it cannot run.
 	if prov.Kind == config.KindCleanupModel {

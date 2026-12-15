@@ -59,6 +59,7 @@ styles:
     use_base_detail: "基础提示词会整理文本：口头禅、更正、数字。对于用途不同的风格（例如翻译），请将其关闭。"
     shortcut: "快捷键"
     shortcut_hint: "以 %{style} 风格开始一次听写。下一次使用你常用的风格。"
+    translation_shortcut: "按一次开始录音，再按一次结束。等待译文时再按可取消。纯英文不会调用翻译模型，默认风格不变。"
     shortcut_failed: "另一个应用已在使用 %{keys}，因此此按键无效。请选择其他按键。"
     provider: "服务商"
     default_provider: "默认服务商"

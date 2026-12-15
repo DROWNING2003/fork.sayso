@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Notas"
       description: "Lo convierte en viñetas cortas con tus propias palabras. Una idea por línea."
+    translate-zh-en:
+      name: "Al inglés"
+      description: "Traduce al inglés el chino o una mezcla de chino e inglés. El texto que ya está en inglés no cambia."
     raw:
       name: "Sin procesar"
       description: "Sin IA. Solo se aplican los reemplazos de tu diccionario."

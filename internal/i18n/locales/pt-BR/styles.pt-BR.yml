@@ -59,6 +59,7 @@ styles:
     use_base_detail: "O prompt base limpa o texto: vícios de fala, correções, números. Desative para um estilo que faz outra coisa, por exemplo uma tradução."
     shortcut: "Atalho"
     shortcut_hint: "Inicia um ditado no estilo %{style}. O próximo usa seu estilo de sempre."
+    translation_shortcut: "Pressione para iniciar e de novo para terminar. Durante a espera, pressione mais uma vez para cancelar. O texto em inglês não é traduzido e o estilo padrão é mantido."
     shortcut_failed: "Outro app já usa %{keys}, então esta tecla não funciona. Escolha outra tecla."
     provider: "Provedor"
     default_provider: "Provedor padrão"

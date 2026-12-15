@@ -59,6 +59,7 @@ styles:
     use_base_detail: "Il prompt di base pulisce il testo: parole di riempimento, correzioni, numeri. Disattivalo per uno stile che fa altro, per esempio una traduzione."
     shortcut: "Scorciatoia"
     shortcut_hint: "Avvia una dettatura nello stile %{style}. La successiva usa il tuo stile abituale."
+    translation_shortcut: "Premi per iniziare e di nuovo per finire. Durante l’attesa premi ancora per annullare. Il testo inglese non viene tradotto e lo stile predefinito resta invariato."
     shortcut_failed: "Un’altra app usa già %{keys}, quindi questo tasto non funziona. Scegli un altro tasto."
     provider: "Provider"
     default_provider: "Provider predefinito"

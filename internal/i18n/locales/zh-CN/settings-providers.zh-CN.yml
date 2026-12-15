@@ -3,7 +3,7 @@ _version: 1
 settings:
   providers:
     title: "服务商"
-    subtitle: "运行风格的 AI 服务。云端服务商会收到风格提示词和你的转录文本，不会收到其他内容。"
+    subtitle: "云端服务商会收到转录文本、风格提示词和匹配的词典词语。Sayso 不会将音频发送给翻译服务。"
     use_ai: "为风格使用 AI"
     your_providers: "你的服务商"
     default_badge: "默认"

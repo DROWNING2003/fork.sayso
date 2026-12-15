@@ -3,7 +3,7 @@ _version: 1
 settings:
   providers:
     title: "Provedores"
-    subtitle: "Os serviços de IA em que os estilos rodam. Um provedor na nuvem recebe o prompt do estilo e a sua transcrição. Nada mais."
+    subtitle: "Os provedores na nuvem recebem a transcrição, o prompt do estilo e os termos correspondentes do dicionário. O Sayso não envia áudio ao serviço de tradução."
     use_ai: "Usar IA nos estilos"
     your_providers: "Seus provedores"
     default_badge: "Padrão"
