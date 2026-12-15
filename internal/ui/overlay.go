@@ -532,7 +532,7 @@ func (a *App) noticeContent(c *mu.Context, p theme.Colors, b mu.Element) {
 			a.overlayStyleTag(c, p, n.StyleName)
 		}
 	case dictation.NoticeInsertedRaw:
-		a.noticePill(c, p, b, "check", i18n.T("overlay.inserted_raw"), n.Reason)
+		a.noticePill(c, p, b, "check", a.noticeTitle(), n.Reason)
 	case dictation.NoticeCancelled, dictation.NoticeDiscarded:
 		b.Padding(8, 0, 8, 0).PaddingStart(18).Gap(12)
 		uiText(c, i18n.T("overlay.cancelled"), a.ts(14), 500, p.Graphite).SingleLine().Role(mu.RoleStatus)
@@ -877,7 +877,7 @@ func (a *App) notchSlip(c *mu.Context, p theme.Colors) {
 					a.failedBody(c, p)
 				case a.state.Kind == dictation.StateShowing:
 					mu.Row(c).Gap(10).AlignItems(mu.Center).Children(func() {
-						uiText(c, a.notchNoticeTitle(), 14, 600, p.Ink).Grow(1).Shrink(1).SingleLine().Ellipsis("…")
+						uiText(c, a.noticeTitle(), 14, 600, p.Ink).Grow(1).Shrink(1).SingleLine().Ellipsis("…")
 						if a.state.Notice.Kind == dictation.NoticeCancelled {
 							a.undoButton(c, p)
 						}
@@ -895,8 +895,8 @@ func (a *App) notchSlip(c *mu.Context, p theme.Colors) {
 	}
 }
 
-// notchNoticeTitle is the title of a notice on the notch's slip.
-func (a *App) notchNoticeTitle() string {
+// noticeTitle is the title shown on the notch or the insertion notice.
+func (a *App) noticeTitle() string {
 	n := a.state.Notice
 	switch n.Kind {
 	case dictation.NoticeInserted:
@@ -905,6 +905,9 @@ func (a *App) notchNoticeTitle() string {
 		}
 		return i18n.T("overlay.inserted")
 	case dictation.NoticeInsertedRaw:
+		if n.Message != "" {
+			return n.Message
+		}
 		return i18n.T("overlay.inserted_raw")
 	case dictation.NoticeCancelled, dictation.NoticeDiscarded:
 		return i18n.T("overlay.cancelled")

@@ -60,6 +60,7 @@ styles:
     shortcut: "الاختصار"
     # Under the Shortcut field when it has a key. %{style} is the name of the style.
     shortcut_hint: "يبدأ إملاءً واحدًا بالنمط %{style}. ويستخدم الإملاء التالي نمطك المعتاد."
+    translation_shortcut: "اضغط لبدء التسجيل، ومرة أخرى لإنهائه، ومرة ثالثة أثناء الانتظار للإلغاء. يتخطى النص الإنجليزي الترجمة ويبقى النمط الافتراضي كما هو."
     # The system did not accept the key, for example because another app holds it.
     shortcut_failed: "يستخدم تطبيق آخر %{keys} بالفعل، لذا لا يعمل هذا المفتاح. اختر مفتاحًا آخر."
     provider: "المزوّد"

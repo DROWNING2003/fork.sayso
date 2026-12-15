@@ -164,11 +164,13 @@ type Deps struct {
 	// SoundData is the WAV of a cue (internal/theme has them).
 	SoundData func(platform.SoundCue) []byte
 	// StyleName is the shown name of a style; nil uses Style.Name.
-	StyleName  func(*enhance.Style) string
-	System     func() store.SystemInfo
-	AppVersion string
-	Observer   Observer
-	Timing     *Timing
+	StyleName func(*enhance.Style) string
+	// FormatMessage localizes the explanation shown alongside an insertion.
+	FormatMessage func(Message) string
+	System        func() store.SystemInfo
+	AppVersion    string
+	Observer      Observer
+	Timing        *Timing
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	// TickEvery is the period of Tick; 0 is 100 ms.
@@ -217,7 +219,6 @@ type Controller struct {
 	// trackedRecording is the recording state the hotkeys and the media
 	// were last told.
 	trackedRecording bool
-	pending          string
 	stopOnce         sync.Once
 
 	stateMu sync.Mutex
@@ -238,6 +239,9 @@ func New(d Deps) *Controller {
 	}
 	if d.Incognito == nil {
 		d.Incognito = func() bool { return false }
+	}
+	if d.FormatMessage == nil {
+		d.FormatMessage = Message.String
 	}
 	t := DefaultTiming()
 	if d.Timing != nil {
@@ -306,6 +310,9 @@ func (c *Controller) Close() {
 		wait := make(chan struct{})
 		c.do(func() {
 			for id, s := range c.sessions {
+				if s.cancelStyle != nil {
+					s.cancelStyle()
+				}
 				c.stopMic(s)
 				if s.streaming.Load() && c.d.Engine != nil {
 					c.d.Engine.EndStream(id)
@@ -344,17 +351,39 @@ func (c *Controller) Cancel()         { c.Dispatch(Event{Kind: EvCancel}) }
 func (c *Controller) Undo()           { c.Dispatch(Event{Kind: EvUndo}) }
 func (c *Controller) Dismiss()        { c.Dispatch(Event{Kind: EvDismiss}) }
 
-// PickStyle chooses the style of the dictation that records now, or of the
-// next one.
+// PickStyle starts one dictation, or finishes the current one in this style.
+// Never queue a style for the next ordinary hotkey if this one cannot start.
 func (c *Controller) PickStyle(id string) {
 	c.do(func() {
-		if c.machine.State.Kind == StateRecording {
-			if s := c.sessions[c.machine.State.Session]; s != nil {
-				s.pickedStyle = id
+		// Once the microphone stops, the system Escape binding is inactive.
+		// The translation shortcut can still cancel until insertion starts.
+		if st := c.machine.State; st.Kind == StateProcessing {
+			s := c.sessions[st.Session]
+			if id == enhance.TranslateEnglishID && st.Stage != StageInserting && s != nil && s.pickedStyle == id {
+				c.dispatch(Event{Kind: EvCancel})
+			}
+			return
+		}
+		lib := c.styles()
+		if lib == nil {
+			return
+		}
+		style, ok := lib.Get(id)
+		if !ok {
+			return
+		}
+		if c.machine.IsRecording() {
+			c.sessions[c.machine.State.Session].pickedStyle = id
+			c.dispatch(Event{Kind: EvStop})
+			return
+		}
+		if id == enhance.TranslateEnglishID {
+			if p, found := c.providerFor(style); !found || !style.CanTranslateWith(p) {
+				c.notice(msg("overlay.notice.translation_setup"))
 				return
 			}
 		}
-		c.pending = id
+		c.dispatch(Event{Kind: EvToggle, StyleID: id})
 	})
 }
 
@@ -604,7 +633,7 @@ func (c *Controller) session(id SessionID) *session {
 func (c *Controller) run(fx Effect) {
 	switch fx.Kind {
 	case FxStartCapture:
-		c.startCapture(fx.Session)
+		c.startCapture(fx.Session, fx.StyleID)
 	case FxStopCapture:
 		c.stopCapture(fx.Session)
 	case FxTranscribe:
@@ -668,12 +697,10 @@ func (c *Controller) stopMic(s *session) {
 	s.capturing = false
 }
 
-func (c *Controller) startCapture(id SessionID) {
+func (c *Controller) startCapture(id SessionID, styleID string) {
 	requested := time.Now()
 	s := c.session(id)
-	if c.pending != "" {
-		s.pickedStyle, c.pending = c.pending, ""
-	}
+	s.pickedStyle = styleID
 	if ctx := c.d.Platform.Context; ctx != nil {
 		if app, err := ctx.ActiveApp(); err == nil && (app.BundleID != "" || app.Name != "") {
 			a := app
@@ -735,7 +762,7 @@ func (c *Controller) startCapture(id SessionID) {
 		c.startPreview(id, true)
 		if p, ok := c.d.Styler.(Preparer); ok {
 			style := c.sessionStyle(id)
-			if provider, ok := c.providerFor(style); ok {
+			if provider, ok := c.providerFor(style); ok && style.ID != enhance.TranslateEnglishID {
 				go p.Prepare(style, provider)
 			}
 		}
@@ -921,6 +948,11 @@ func (c *Controller) transcribe(id SessionID) {
 	}
 	started := time.Now()
 	s := c.session(id)
+	// Undo can start another pass on this same session. Discard any response
+	// still in flight from the cancelled style step.
+	if s.cancelStyle != nil {
+		s.cancelStyle()
+	}
 	s.samplesMu.Lock()
 	samples := slices.Clone(s.samples)
 	s.samplesMu.Unlock()
@@ -947,7 +979,9 @@ func (c *Controller) transcribe(id SessionID) {
 		}
 		timings := store.TranscribeTimings{StepMs: uint64(time.Since(started).Milliseconds()), ModelWaitMs: p.modelWaitMs, Cloud: cloud, Fallback: p.note != nil, Language: opts.Language}
 		c.do(func() {
-			s := c.session(id)
+			if c.sessions[id] != s || c.machine.State.Kind != StateProcessing || c.machine.State.Stage != StageTranscribing {
+				return
+			}
 			if !s.stopped.IsZero() {
 				ms := uint64(max(p.sent.Sub(s.stopped), 0).Milliseconds())
 				s.diagnostics.StopToRequestMs = &ms
@@ -1023,20 +1057,24 @@ func (c *Controller) applyStyle(id SessionID, text string) {
 		s.styleID = style.ID
 	}
 	provider, ok := c.providerFor(style)
-	if !ok || style.RunPlanOn(provider).Kind == enhance.PlanNothing {
-		styleID := ""
-		if style != nil {
-			styleID = style.ID
-		}
-		slog.Info("enhance: not used", "style", styleID, "ai_enabled", c.config().AI.Enabled, "provider_found", ok, "provider", provider.ID)
+	skip := style != nil && style.SkipTranslation(text)
+	if !skip && s.styleID == enhance.TranslateEnglishID && (!ok || !style.CanTranslateWith(provider)) {
+		reason := msg("overlay.notice.translation_setup")
+		s.enhance = &store.EnhanceOutcome{Result: store.EnhanceFailed, ProviderID: provider.ID, Reason: reason.Key}
+		c.dispatch(Event{Kind: EvReadyToInsert, Session: id, Text: text, HasEnhanceErr: true,
+			Message: c.d.FormatMessage(msg("overlay.translation_failed")), EnhanceError: c.d.FormatMessage(reason)})
+		return
+	}
+	if !ok || skip || style.RunPlanOn(provider).Kind == enhance.PlanNothing {
+		slog.Info("enhance: not used", "style", s.styleID, "ai_enabled", c.config().AI.Enabled, "provider_found", ok, "provider", provider.ID)
 		s.enhance = &store.EnhanceOutcome{Result: store.EnhanceNotUsed}
 		c.dispatch(Event{Kind: EvReadyToInsert, Session: id, Text: text})
 		return
 	}
-	if provider.NeedsModel() {
+	if style.NeedsModel(provider) {
 		slog.Warn("enhance: no model is chosen", "provider", provider.ID, "kind", provider.Kind)
 		s.enhance = &store.EnhanceOutcome{Result: store.EnhanceFailed, ProviderID: provider.ID, Reason: "no model is chosen for it"}
-		c.dispatch(Event{Kind: EvReadyToInsert, Session: id, Text: text, HasEnhanceErr: true, EnhanceError: msg("overlay.error.no_model_chosen", "provider", provider.ID).String()})
+		c.dispatch(Event{Kind: EvReadyToInsert, Session: id, Text: text, HasEnhanceErr: true, EnhanceError: c.d.FormatMessage(msg("overlay.error.no_model_chosen", "provider", provider.ID))})
 		return
 	}
 	c.dispatch(Event{Kind: EvEnhanceStarted, Session: id})
@@ -1060,21 +1098,26 @@ func (c *Controller) applyStyle(id SessionID, text string) {
 	styler := c.d.Styler
 	go func() {
 		out := styler.Run(job)
-		cancel()
 		c.do(func() {
-			s := c.session(id)
+			defer cancel()
+			if ctx.Err() != nil || c.sessions[id] != s || c.machine.State.Kind != StateProcessing || c.machine.State.Stage != StageEnhancing {
+				return
+			}
 			e := out.Enhance
 			s.enhance = &e
 			s.diagnostics.Enhance = out.Timings
 			var enhanceErr string
 			if out.EnhanceError != nil {
-				enhanceErr = styleErrorMessage(providerName(cfg, out.ErrorFrom), out.EnhanceError).String()
+				enhanceErr = c.d.FormatMessage(styleErrorMessage(providerName(cfg, out.ErrorFrom), out.EnhanceError))
 			}
 			if n := out.Notice; n != nil {
 				c.notice(cleanupNoticeMessage(n, name))
 			}
 			applied := e.Result == store.EnhanceApplied && !(out.Notice != nil && out.Notice.Kind == "cleanup_only")
 			ev := Event{Kind: EvReadyToInsert, Session: id, Text: out.Text, HasEnhanceErr: out.EnhanceError != nil, EnhanceError: enhanceErr}
+			if ev.HasEnhanceErr && style.ID == enhance.TranslateEnglishID {
+				ev.Message = c.d.FormatMessage(msg("overlay.translation_failed"))
+			}
 			if applied {
 				ev.StyleName = name
 			}

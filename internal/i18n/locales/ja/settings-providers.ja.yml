@@ -3,7 +3,7 @@ _version: 1
 settings:
   providers:
     title: "プロバイダ"
-    subtitle: "スタイルを実行する AI サービスです。クラウドプロバイダが受け取るのは、スタイルのプロンプトと文字起こしだけです。"
+    subtitle: "クラウドプロバイダには文字起こし、スタイルのプロンプト、一致した辞書の単語を送信します。翻訳サービスに音声は送りません。"
     use_ai: "スタイルに AI を使用"
     your_providers: "プロバイダ"
     default_badge: "デフォルト"

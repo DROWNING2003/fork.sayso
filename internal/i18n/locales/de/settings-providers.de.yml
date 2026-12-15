@@ -3,7 +3,7 @@ _version: 1
 settings:
   providers:
     title: "Anbieter"
-    subtitle: "Die KI-Dienste, auf denen Stile laufen. Ein Cloud-Anbieter erhält den Prompt des Stils und dein Transkript. Sonst nichts."
+    subtitle: "Cloud-Anbieter erhalten das Transkript, den Stil-Prompt und passende Wörter aus deinem Wörterbuch. Sayso sendet kein Audio an den Übersetzungsdienst."
     use_ai: "KI für Stile nutzen"
     your_providers: "Deine Anbieter"
     default_badge: "Standard"

@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Notas"
       description: "Transforma o texto em tópicos curtos com as suas palavras. Uma ideia por linha."
+    translate-zh-en:
+      name: "Para inglês"
+      description: "Traduz do chinês ou de uma mistura de chinês e inglês para o inglês. O texto que já está em inglês não muda."
     raw:
       name: "Bruto"
       description: "Sem IA. Só as substituições do dicionário rodam."

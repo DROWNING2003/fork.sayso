@@ -63,6 +63,11 @@ type Style struct {
 // UsesAI is true for a style with a prompt.
 func (s *Style) UsesAI() bool { return strings.TrimSpace(s.Prompt) != "" }
 
+// NeedsModel accounts for a model chosen in the style editor itself.
+func (s *Style) NeedsModel(p config.Provider) bool {
+	return p.NeedsModel() && (s.Model == nil || strings.TrimSpace(*s.Model) == "")
+}
+
 // CleanupSettingsOf is the settings a cleanup model uses, or nil.
 func (s *Style) CleanupSettingsOf() *CleanupSettings {
 	switch s.Cleanup.State {
@@ -96,6 +101,9 @@ type RunPlan struct {
 
 // RunPlanOn is how this style runs on provider (docs/cleanup-models.md).
 func (s *Style) RunPlanOn(p config.Provider) RunPlan {
+	if s.ID == TranslateEnglishID && !s.CanTranslateWith(p) {
+		return RunPlan{}
+	}
 	if s.IsRaw() {
 		return RunPlan{}
 	}
@@ -154,10 +162,17 @@ func (e *StyleError) Error() string {
 	return fmt.Sprintf("style id \"%s\" may contain only a-z, 0-9, and -", e.Message)
 }
 
+func builtinText(id string) (styles.Builtin, bool) {
+	if id == TranslateEnglishID {
+		return englishTranslation, true
+	}
+	return styles.Find(id)
+}
+
 // DisplayNameKey is the i18n key for the name of a built-in style whose
 // name is still the shipped English, else "" (show Style.Name).
 func (s *Style) DisplayNameKey() string {
-	if t, ok := styles.Find(s.ID); ok && t.Name == s.Name {
+	if t, ok := builtinText(s.ID); ok && t.Name == s.Name {
 		return "styles.builtin." + s.ID + ".name"
 	}
 	return ""
@@ -165,14 +180,13 @@ func (s *Style) DisplayNameKey() string {
 
 // DisplayDescriptionKey is DisplayNameKey for the description.
 func (s *Style) DisplayDescriptionKey() string {
-	if t, ok := styles.Find(s.ID); ok && t.Description == s.Description {
+	if t, ok := builtinText(s.ID); ok && t.Description == s.Description {
 		return "styles.builtin." + s.ID + ".description"
 	}
 	return ""
 }
 
-// BuiltinStyles are the seven styles Sayso ships: the shared texts of
-// mobile/core/styles with the desktop's seal colors and cleanup settings.
+// BuiltinStyles combines the shared styles with the desktop translation style.
 func BuiltinStyles() []Style {
 	cl := func(t Tone, l Layout, f Format) *CleanupSettings { c := NewCleanupSettings(t, l, f); return &c }
 	look := map[string]struct {
@@ -187,7 +201,7 @@ func BuiltinStyles() []Style {
 		"notes":    {"#3F6B5C", cl(ToneFormal, LayoutList, FormatPlain)},
 		"raw":      {"#B8B1A4", nil},
 	}
-	out := make([]Style, 0, len(styles.Builtins))
+	out := make([]Style, 0, len(styles.Builtins)+1)
 	for _, b := range styles.Builtins {
 		l := look[b.ID]
 		st := Style{ID: b.ID, Name: b.Name, Ink: l.ink, Description: b.Description, Prompt: b.Prompt}
@@ -196,7 +210,8 @@ func BuiltinStyles() []Style {
 		}
 		out = append(out, st)
 	}
-	return out
+	b := englishTranslation
+	return append(out, Style{ID: b.ID, Name: b.Name, Ink: "#2D3C8C", Description: b.Description, Prompt: b.Prompt, Standalone: true})
 }
 
 // DefaultBasePrompt is the cleanup rules and examples every style gets

@@ -40,10 +40,10 @@ type styleDraft struct {
 }
 
 type stylesState struct {
-	editing  bool
-	draft    styleDraft
-	baseOpen bool
-	base     string
+	editing    bool
+	draft      styleDraft
+	baseOpen   bool
+	base       string
 	err        string
 	hotkeyNote string
 	names      map[string]string // bundle id → app name, for the rows
@@ -57,6 +57,7 @@ func (a *App) closeStyleDrawer() {
 	a.cancelSettingsRecording()
 	a.sty.close()
 }
+
 // Ink presets the editor offers, as #RRGGBB.
 var inkPresets = []theme.InkPreset{theme.Sumi, theme.Indigo, theme.IronGall, theme.Sepia, theme.Verdigris, theme.Oxblood}
 
@@ -307,7 +308,7 @@ func (a *App) styleRow(c *mu.Context, p theme.Colors, e *enhance.StyleEntry, act
 			}
 		})
 		mu.Row(c).Width(80).Shrink(0).Justify(mu.End).AlignItems(mu.Center).Children(func() {
-			if row.Hovered() || row.FocusWithin() {
+			if row.Hovered() || row.FocusWithin() || (st.ID == enhance.TranslateEnglishID && st.ID != active) {
 				if a.button(c, p, "styles.edit."+st.ID, i18n.T("styles.edit"), bopt{kind: btnGhost, size: sizeSmall}) {
 					a.editStyle(e)
 				}
@@ -323,10 +324,7 @@ func (a *App) editStyle(e *enhance.StyleEntry) {
 	d := styleDraft{isNew: e == nil, useBase: true, ink: theme.Indigo.Color().Hex()}
 	if e != nil {
 		st := e.Style
-		d.id, d.origin, d.name, d.desc, d.ink, d.prompt = st.ID, e.Origin, styleName(&st), st.Description, st.Ink, st.Prompt
-		if d.desc == "" {
-			d.desc = styleDescription(&st)
-		}
+		d.id, d.origin, d.name, d.desc, d.ink, d.prompt = st.ID, e.Origin, styleName(&st), styleDescription(&st), st.Ink, st.Prompt
 		d.useBase = !st.Standalone
 		d.provider, d.model = derefOr(st.Provider, ""), derefOr(st.Model, "")
 		if st.TimeoutMs != nil {
@@ -376,6 +374,16 @@ func (a *App) SaveDraft() error {
 		d.id = styleID(d.name)
 	}
 	st := &enhance.Style{ID: d.id, Name: strings.TrimSpace(d.name), Ink: d.ink, Description: d.desc, Prompt: d.prompt, Standalone: !d.useBase}
+	// Changing a shortcut or provider must not pin a built-in's localized
+	// labels to the language the editor happened to use.
+	if prev, ok := a.styles.Get(d.id); ok && !d.isNew {
+		if st.Name == styleName(prev) {
+			st.Name = prev.Name
+		}
+		if st.Description == styleDescription(prev) {
+			st.Description = prev.Description
+		}
+	}
 	if d.provider != "" {
 		st.Provider = ptr(d.provider)
 	}
@@ -408,6 +416,9 @@ func (a *App) SaveDraft() error {
 	}
 	a.saveConfig()
 	a.reloadStyles()
+	if d.hotkeyDirt {
+		a.applyHotkeys()
+	}
 	return nil
 }
 
@@ -466,6 +477,13 @@ func (a *App) styleEditor(c *mu.Context, p theme.Colors) {
 	if a.sty.err != "" {
 		uiText(c, a.sty.err, 13, 500, p.Danger).Role(mu.RoleAlert)
 	}
+	translate := d.id == enhance.TranslateEnglishID
+	if translate {
+		a.styleShortcut(c, p, d)
+		a.labelled(c, p, i18n.T("styles.editor.provider"), func() { a.providerPicker(c, p, d) })
+		a.styleModelAndTimeout(c, p, d)
+		a.translationStatus(c, p, d)
+	}
 	a.labelled(c, p, i18n.T("styles.editor.name"), func() {
 		a.field(c, p, "styles.editor.name", i18n.T("styles.editor.name"), i18n.T("styles.editor.name_placeholder"), &d.name)
 	})
@@ -473,11 +491,24 @@ func (a *App) styleEditor(c *mu.Context, p theme.Colors) {
 		a.field(c, p, "styles.editor.description", i18n.T("styles.editor.description"), i18n.T("styles.editor.description_placeholder"), &d.desc)
 	})
 	a.labelled(c, p, i18n.T("styles.editor.ink"), func() { a.inkPicker(c, p, "styles.editor.ink", &d.ink) })
-	a.labelled(c, p, i18n.T("styles.editor.provider"), func() { a.providerPicker(c, p, d) })
+	if !translate {
+		a.labelled(c, p, i18n.T("styles.editor.provider"), func() { a.providerPicker(c, p, d) })
+	}
 	a.labelled(c, p, i18n.T("styles.editor.prompt"), func() {
 		a.textArea(c, p, "styles.editor.prompt", i18n.T("styles.editor.prompt"), i18n.T("styles.editor.prompt_placeholder"), &d.prompt, 150)
 		uiText(c, i18n.T("styles.editor.prompt_hint"), 12, 400, p.Graphite)
 	})
+	if !translate {
+		a.styleBaseToggle(c, p, d)
+		a.styleModelAndTimeout(c, p, d)
+		a.styleShortcut(c, p, d)
+		a.cleanupControls(c, p, d)
+	}
+	a.targetsEditor(c, p, d)
+	uiText(c, i18n.T("styles.editor.saved_in", "dir", tildePath(a.stylesDir())), 12, 400, p.Graphite)
+}
+
+func (a *App) styleBaseToggle(c *mu.Context, p theme.Colors, d *styleDraft) {
 	mu.Row(c).Gap(16).AlignItems(mu.Center).Children(func() {
 		mu.Column(c).Gap(2).Grow(1).Basis(0).Children(func() {
 			uiText(c, i18n.T("styles.editor.use_base"), 13, 600, p.Ink)
@@ -485,6 +516,9 @@ func (a *App) styleEditor(c *mu.Context, p theme.Colors) {
 		})
 		a.toggle(c, "styles.editor.use_base", i18n.T("styles.editor.use_base"), &d.useBase, nil)
 	})
+}
+
+func (a *App) styleModelAndTimeout(c *mu.Context, p theme.Colors, d *styleDraft) {
 	mu.Row(c).Gap(12).AlignItems(mu.Start).Children(func() {
 		mu.Column(c).Grow(1).Basis(0).Children(func() {
 			// A cleanup model has one fixed model: no Model field (styles.rs).
@@ -499,6 +533,9 @@ func (a *App) styleEditor(c *mu.Context, p theme.Colors) {
 			})
 		})
 	})
+}
+
+func (a *App) styleShortcut(c *mu.Context, p theme.Colors, d *styleDraft) {
 	a.labelled(c, p, i18n.T("styles.editor.shortcut"), func() {
 		a.recorder(c, p, "styles.editor.hotkey", styleSlot(d.id), i18n.T("styles.editor.shortcut"), d.hotkey, func(h *config.Hotkey) {
 			d.hotkey, d.hotkeyDirt = h, true
@@ -506,11 +543,34 @@ func (a *App) styleEditor(c *mu.Context, p theme.Colors) {
 		if a.sty.hotkeyNote != "" {
 			banner(c, p, bannerWarning, a.sty.hotkeyNote)
 		}
-		uiText(c, i18n.T("styles.editor.shortcut_hint", "style", d.name), 12, 400, p.Graphite)
+		hint := i18n.T("styles.editor.shortcut_hint", "style", d.name)
+		if d.id == enhance.TranslateEnglishID {
+			hint = i18n.T("styles.editor.translation_shortcut")
+		}
+		uiText(c, hint, 12, 400, p.Graphite)
 	})
-	a.cleanupControls(c, p, d)
-	a.targetsEditor(c, p, d)
-	uiText(c, i18n.T("styles.editor.saved_in", "dir", tildePath(a.stylesDir())), 12, 400, p.Graphite)
+}
+
+// Show where the draft would send the transcript, before the user saves.
+func (a *App) translationStatus(c *mu.Context, p theme.Colors, d *styleDraft) {
+	prov, ok := a.styleTarget(d)
+	st := enhance.Style{ID: d.id, Prompt: d.prompt, Model: &d.model}
+	if ok && prov.IsCloud() {
+		uiText(c, i18n.T("settings.providers.subtitle"), 13, 400, p.Graphite).LineHeight(1.4)
+	}
+	if a.cfg.AI.Enabled && ok && st.CanTranslateWith(prov) {
+		return
+	}
+	msg := i18n.T("overlay.notice.translation_setup")
+	if a.cfg.AI.Enabled && ok && st.NeedsModel(prov) {
+		msg = i18n.T("styles.route.needs_model", "provider", prov.Name)
+	}
+	mu.Column(c).Gap(6).Children(func() {
+		uiText(c, msg, 13, 500, p.Danger).Role(mu.RoleAlert)
+		if a.link(c, p, "styles.editor.providers", i18n.T("styles.provider_line.manage"), 13, 600, "chevron-right") {
+			a.OpenSettings(SecProviders)
+		}
+	})
 }
 
 // labelled is an editor field: its label over the control.
@@ -543,6 +603,7 @@ func (a *App) styleEditorActions(c *mu.Context, p theme.Colors) {
 			a.cfg.AI.StyleRules.RemoveStyle(d.id)
 			a.cfg.StyleHotkeys.Set(d.id, nil)
 			a.saveConfig()
+			a.applyHotkeys()
 		}
 	}
 }
@@ -614,6 +675,9 @@ func (a *App) providerPicker(c *mu.Context, p theme.Colors, d *styleDraft) {
 		uiText(c, i18n.T("styles.editor.no_providers"), 13, 400, p.Graphite)
 	}
 	sel := options[0]
+	if d.provider != "" {
+		sel = i18n.T("styles.editor.provider_not_set_up", "provider", d.provider)
+	}
 	for i, id := range ids {
 		if id == d.provider {
 			sel = options[i]

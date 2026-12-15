@@ -59,6 +59,7 @@ styles:
     use_base_detail: "Der Basis-Prompt bereinigt den Text: Füllwörter, Korrekturen, Zahlen. Schalte ihn für einen Stil aus, der etwas anderes tut, zum Beispiel eine Übersetzung."
     shortcut: "Kürzel"
     shortcut_hint: "Startet ein Diktat im Stil %{style}. Das nächste nutzt wieder deinen üblichen Stil."
+    translation_shortcut: "Drücke die Taste zum Starten und erneut zum Beenden. Beim Warten bricht ein weiterer Druck ab. Englisch wird nicht übersetzt. Dein Standardstil bleibt erhalten."
     shortcut_failed: "Eine andere App nutzt %{keys} schon, deshalb funktioniert diese Taste nicht. Wähle eine andere Taste."
     provider: "Anbieter"
     default_provider: "Standardanbieter"

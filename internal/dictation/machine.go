@@ -55,7 +55,7 @@ type Notice struct {
 	StyleName string // Inserted, "" when no style applied
 	Reason    string // InsertedRaw, InsertFailed
 	Text      string // InsertFailed
-	Message   string // Error
+	Message   string // Error, optional title for InsertedRaw
 }
 
 // StateKind is the kind of a State.
@@ -139,7 +139,8 @@ const (
 type Event struct {
 	Kind          EventKind
 	Session       SessionID
-	Message       string // CaptureFailed, TranscribeFailed
+	StyleID       string // Toggle: optional style for just this recording
+	Message       string // CaptureFailed, TranscribeFailed, ReadyToInsert
 	Text          string // Transcribed, ReadyToInsert, InsertFailed
 	StyleName     string // ReadyToInsert
 	EnhanceError  string // ReadyToInsert, "" for none
@@ -181,6 +182,7 @@ const (
 type Effect struct {
 	Kind    EffectKind
 	Session SessionID
+	StyleID string // StartCapture
 	Text    string // ApplyStyle: transcript; Insert: text
 	Sound   Sound
 }
@@ -233,9 +235,9 @@ func (m *Machine) Handle(e Event, nowMs uint64) []Effect {
 	s := m.State
 	switch {
 	case (s.Kind == StateIdle || s.Kind == StateShowing) && e.Kind == EvToggle:
-		m.start(TriggerToggle, nowMs, &fx)
+		m.start(TriggerToggle, e.StyleID, nowMs, &fx)
 	case (s.Kind == StateIdle || s.Kind == StateShowing) && e.Kind == EvPushToTalkDown:
-		m.start(TriggerPushToTalk, nowMs, &fx)
+		m.start(TriggerPushToTalk, "", nowMs, &fx)
 	case s.Kind == StateRecording && (e.Kind == EvStop || (s.Trigger == TriggerToggle && e.Kind == EvToggle) || (s.Trigger == TriggerPushToTalk && e.Kind == EvPushToTalkUp)):
 		m.finish(s.Session, s.StartedMs, nowMs, &fx)
 	case s.Kind == StateRecording && e.Kind == EvCancel:
@@ -273,7 +275,7 @@ func (m *Machine) Handle(e Event, nowMs uint64) []Effect {
 		}
 		m.State = State{Kind: StateProcessing, Session: s.Session, Stage: StageInserting, RecordedMs: s.RecordedMs}
 		if e.HasEnhanceErr {
-			m.pending = &Notice{Kind: NoticeInsertedRaw, Reason: e.EnhanceError}
+			m.pending = &Notice{Kind: NoticeInsertedRaw, Message: e.Message, Reason: e.EnhanceError}
 		} else {
 			m.pending = &Notice{Kind: NoticeInserted, StyleName: e.StyleName}
 		}
@@ -312,7 +314,7 @@ func (m *Machine) Handle(e Event, nowMs uint64) []Effect {
 	return fx
 }
 
-func (m *Machine) start(t Trigger, nowMs uint64, fx *[]Effect) {
+func (m *Machine) start(t Trigger, styleID string, nowMs uint64, fx *[]Effect) {
 	// Starting over a Cancelled notice ends its undo window.
 	if m.undo != nil {
 		*fx = append(*fx, Effect{Kind: FxDiscard, Session: *m.undo})
@@ -323,7 +325,7 @@ func (m *Machine) start(t Trigger, nowMs uint64, fx *[]Effect) {
 	m.next++
 	m.State = State{Kind: StateRecording, Session: session, Trigger: t, StartedMs: nowMs}
 	// The cue first: a USB microphone takes 75 to 120 ms to open.
-	*fx = append(*fx, Effect{Kind: FxPlaySound, Sound: SoundStart}, Effect{Kind: FxStartCapture, Session: session})
+	*fx = append(*fx, Effect{Kind: FxPlaySound, Sound: SoundStart}, Effect{Kind: FxStartCapture, Session: session, StyleID: styleID})
 }
 
 func (m *Machine) finish(session SessionID, startedMs, nowMs uint64, fx *[]Effect) {

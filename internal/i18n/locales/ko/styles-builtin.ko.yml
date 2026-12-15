@@ -22,6 +22,9 @@ styles:
     notes:
       name: "메모"
       description: "내 말투로 짧은 글머리 기호로 바꿔요. 한 줄에 한 가지 생각만 담아요."
+    translate-zh-en:
+      name: "영어로 번역"
+      description: "중국어나 중국어와 영어가 섞인 문장을 영어로 번역해요. 영어로만 된 문장은 그대로 입력해요."
     raw:
       name: "Raw"
       description: "AI를 쓰지 않아요. 사전 치환만 실행돼요."

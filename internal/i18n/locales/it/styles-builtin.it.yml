@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Appunti"
       description: "Lo trasforma in brevi elenchi puntati con parole tue. Un'idea per riga."
+    translate-zh-en:
+      name: "In inglese"
+      description: "Traduce in inglese frasi in cinese o in un misto di cinese e inglese. Lascia invariato il testo già in inglese."
     raw:
       name: "Grezzo"
       description: "Nessuna IA. Si applicano solo le sostituzioni del tuo dizionario."

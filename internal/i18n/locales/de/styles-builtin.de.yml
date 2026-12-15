@@ -22,6 +22,9 @@ styles:
     notes:
       name: "Notizen"
       description: "Macht daraus kurze Stichpunkte in deinen eigenen Worten. Ein Gedanke pro Zeile."
+    translate-zh-en:
+      name: "Auf Englisch"
+      description: "Übersetzt chinesische und gemischt chinesisch-englische Sätze ins Englische. Reiner englischer Text bleibt unverändert."
     raw:
       name: "Roh"
       description: "Keine KI. Es laufen nur die Ersetzungen aus deinem Wörterbuch."
